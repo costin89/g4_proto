@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ablaufprototyp Versand und Rückgabe</title>
+<meta name="claude:search" content="Klickbarer Ablaufprototyp eines Kundenservice-Chats für Versand und Rückgabe in einem erfundenen Onlineshop. Man stellt eine Anfrage, liest die Antwort mit Fundstelle aus der FAQ und bestätigt die Lösung oder übergibt an Mitarbeitende. Regelbasiert, ohne KI.">
+<style>
+:root{--bg:#f7f8f2;--card:#fff;--ink:#181a14;--mut:#5c6152;--acc:#d3e57f;--line:#d9ddc9}
+@media(prefers-color-scheme:dark){:root{--bg:#161712;--card:#202219;--ink:#eef0e4;--mut:#a9ae9a;--acc:#56621c;--line:#3a3d2d}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px}
+h1{font-size:1.3rem;margin:0 0 4px}small,.mut{color:var(--mut)}
+.step{display:flex;gap:6px;margin:14px 0;font-size:.85rem;flex-wrap:wrap}.step span{border:1px solid var(--line);border-radius:99px;padding:2px 10px}.step span.on{background:var(--acc)}
+#log{display:flex;flex-direction:column;gap:8px;min-height:120px}
+.m{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;max-width:90%}.u{align-self:flex-end;background:var(--acc)}
+.src{display:block;font-size:.8rem;color:var(--mut);margin-top:6px}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--card)}
+button{cursor:pointer}form{display:flex;gap:8px;margin-top:12px}input{flex:1;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}pre{white-space:pre-wrap;margin:6px 0 0;font:inherit;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Versand &amp; Rückgabe – Hilfe</h1>
+<small>Ablaufprototyp für einen erfundenen Onlineshop. Automatischer Assistent, kein Mensch. Regelbasiert, ohne KI. Es wird nichts gespeichert oder versendet.</small>
+<div class="step"><span id="s1" class="on">1 Anfrage stellen</span><span id="s2">2 Antwort mit Fundstelle</span><span id="s3">3 Bestätigen oder übergeben</span></div>
+<div id="log" aria-live="polite"></div>
+<div class="row" id="actions"></div>
+<form id="f"><input id="q" aria-label="Deine Anfrage" placeholder="Deine Frage …" autocomplete="off"><button>Senden</button></form>
+<div class="row">
+<button type="button" data-t="Wie lange dauert der Versand?">Test 1: Versanddauer</button>
+<button type="button" data-t="Meine Ware kam beschädigt an.">Test 2: beschädigte Ware</button>
+<button type="button" id="reset">Neu starten</button>
+</div>
+</main>
+<script>
+const FAQ={versand:{a:"Der Versand dauert drei Werktage.",s:"FAQ, Eintrag „Versand“"},
+rueck:{a:"Unbenutzte Ware kannst du innerhalb von 30 Tagen zurückgeben.",s:"FAQ, Eintrag „Rückgabe“"}};
+const SPECIAL=/besch[aä]dig|kaputt|defekt|zerbroch|falsch|fehlt|reklam|beschwer|nicht (an(gekommen)?|erhalten)|benutzt|gebraucht|mitarbeit|mensch/i;
+function route(t){
+ if(SPECIAL.test(t))return{handoff:"Sonderfall laut FAQ"};
+ const v=/wie lange|dauer|lieferzeit/i.test(t)&&/versand|liefer|paket|dauert/i.test(t);
+ const r=/r[uü]ck(gabe|send)|zur[uü]ck(geben|schicken|senden)|retour/i.test(t);
+ if(v&&!r)return{faq:"versand"};
+ if(r&&!v)return{faq:"rueck"};
+ return{handoff:"Keine eindeutige FAQ-Antwort"};
+}
+const $=id=>document.getElementById(id),log=$("log"),act=$("actions");let hist=[],done=false;
+function say(who,text,src){const d=document.createElement("div");d.className="m "+(who==="Kunde"?"u":"");d.textContent=text;
+ if(src){const s=document.createElement("span");s.className="src";s.textContent="Quelle: "+src;d.append(s)}
+ log.append(d);hist.push(who+": "+text+(src?" [Quelle: "+src+"]":""));d.scrollIntoView({block:"nearest"})}
+function step(n){[1,2,3].forEach(i=>$("s"+i).classList.toggle("on",i===n))}
+function handoff(reason){act.replaceChildren();step(3);done=true;
+ say("Assistent","Ich übergebe deine Anfrage mit dem bisherigen Verlauf an Mitarbeitende.");
+ const d=document.createElement("div");d.className="m";d.id="paket";d.innerHTML="<b>Übergabepaket an Mitarbeitende (simuliert)</b><pre></pre>";
+ const first=hist.find(h=>h.startsWith("Kunde:"));
+ d.querySelector("pre").textContent="Grund: "+reason+"\nAnfrage: "+(first?first.slice(7):"")+"\nVerlauf:\n"+hist.join("\n");log.append(d)}
+function btn(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;act.append(b)}
+function ask(t){t=t.trim();if(!t)return;if(done)reset();act.replaceChildren();say("Kunde",t);const x=route(t);
+ if(x.handoff){handoff(x.handoff);return}
+ step(2);say("Assistent",FAQ[x.faq].a,FAQ[x.faq].s);
+ btn("Das löst mein Anliegen",()=>{act.replaceChildren();step(3);done=true;say("Kunde","Das löst mein Anliegen.");say("Assistent","Danke. Die Anfrage ist als gelöst bestätigt.")});
+ btn("An Mitarbeitende übergeben",()=>{say("Kunde","Bitte an Mitarbeitende übergeben.");handoff("Wunsch der Kundin oder des Kunden")})}
+function reset(){hist=[];done=false;log.replaceChildren();act.replaceChildren();step(1)}
+$("f").onsubmit=e=>{e.preventDefault();ask($("q").value);$("q").value=""};
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{reset();ask(b.dataset.t)});
+$("reset").onclick=reset;
+</script>
+</body>
+</html>
